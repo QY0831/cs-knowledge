@@ -103,8 +103,9 @@ class FeedFoward(nn.Module):
 
     # MultiHeadAttention： 沿着 T 维混合：token间交换信息
     # FeedForward: 沿着 C 维混合：每个token对自己的32维做推理
-    # 加权平均是softmax算出来的，每行非负且和为1 ( 这在数学上叫凸组合。)
+    # 加权平均是softmax算出来的，每行非负且和为1 ( 这在数学上叫凸组合 convex combination。)
     # 加权平均天生表达不了 AND。它只能表达"A 占 30%，B 占 50%，C 占 20%"这种折中
+    # 注意力层输出的本质是各个token的 v 按不同比例混合
     # 设 v₁ 是"我是名词"，v₂ 是"我是复数"。平均一下得到的是"半个名词半个复数"的模糊向量，而不是"复数名词"这个新的、更具
     # 体的概念。新概念必须有非线性才能生成。
     #  有工作（Geva et al. 2021）把 FFN 解释成键值记忆库：
@@ -115,8 +116,9 @@ class FeedFoward(nn.Module):
     def __init__(self, n_embd):
         super().__init__()
         self.net = nn.Sequential( 
-            nn.Linear(n_embd, n_embd),  # (B,T,32) @ (32,32)^T -> (B,T,32)
+            nn.Linear(n_embd, 4 * n_embd),  # (B,T,32) @ (32,128)^T -> (B,T,128)
             nn.ReLU(),
+            nn.Linear(4 * n_embd, n_embd),   # W_2: 值/内容 
         )
 
     def forward(self, x):
@@ -145,12 +147,12 @@ class BigramLanguageModel(nn.Module):
         super().__init__()
         # each token directly reads off the logits for the next token from a lookup table
 
-        # shape: (65,32)
+        # weight shape: (65,32)
         # 查表用 token id (B, T)
         # 字符 -> 32维身份向量
         self.token_embedding_table = nn.Embedding(vocab_size, n_embed)    
 
-        # shape: (8, 32)
+        # weight shape: (8, 32)
         # 位置 arange(T) = 0 .. T-1
         # 第t个位置 -> 32维位置向量
         # 也是可训练的参数，有点像bias
@@ -159,6 +161,41 @@ class BigramLanguageModel(nn.Module):
         self.sa_head = MultiHeadAttention(4, n_embed // 4) # 4 heads of 8-dimentional self-attention
         self.ffwd = FeedFoward(n_embed)
         self.lm_head = nn.Linear(n_embed, vocab_size) # 输出头
+
+        # dataflow
+        # idx:          (B,T) = (32, 8) 32个样本，每个样本8个token
+        #  - tok_emb:   (B,T,n_embed) = (32, 8, 32)  每个token对应32维向量
+        #                weight shape (vocab_size, n_embed) = (65, 32)
+        #  - pos_emb:   (T,n_embed) = (8, 32)        每个位置对应32维向量
+        #                weight shape (block_size, n_embed) = (8, 32)
+        # 
+        # 计算 x = tok_emb + pos_emb          (32,8,32)+(8,32) → (32,8,32)
+        # 
+        #  - sa_head： 4个head, 每个head 8维，输出 (B,T,n_embed) = (32,8,32)
+        #       参数 每个head: W_k: (n_embd, head_size) = (32, 8)
+        #                     W_q: (n_embd, head_size) = (32, 8)
+        #                     W_v: (n_embd, head_size) = (32, 8)
+        #       k = x @ W_k.T            (32,8,32)@(32,8) → (32,8,8) “我能提供什么”
+        #       q = x @ W_q.T            (32,8,32)@(32,8) → (32,8,8) “我要找什么”
+        #       v = x @ W_v.T            (32,8,32)@(32,8) → (32,8,8) "如果你对我感兴趣，这是我能传达给你的信息"
+        #       wei = q @ k.transpose(-2, -1) * head_size**-0.5  (32,8,8) @ (32,8,8).T → (32,8,8) 
+        #           再经过masked_fill和softmax，得到每个q和k之间的注意力
+        #       out = wei @ v            (32,8,8) @ (32,8,8) → (32,8,8)
+        #  - 多头拼接后得到 (B,T,n_embed) = (32,8,32)
+        #
+        #  - ffwd: 经过前馈网络，保持 (B,T,n_embed) = (32,8,32)
+        #        W_1 : (C,C) = (32,32)  +  b_1 : (C,) = (32,)
+        #        h = relu(x @ W_1.T + b_1)   (32,8,32)@(32,32) → (32,8,32)
+        #       
+        #  - lm_head: 线性层输出 (B,T,vocab_size) = (32,8,65)
+        #        W_lm : (V,C) = (65,32)  +  b_lm : (V,) = (65,)
+        #        logits = h @ W_lm.T + b_lm  (32,8,32)@(32,65) → (32,8,65)
+        # 
+        #  预测每个位置的下一个 token
+        #  logits.view(256, 65)                256 = 32×8 个独立预测
+        #  loss = cross_entropy(logits.view(B*T,V), targets.view(B*T))
+        #  
+
 
     def forward(self, idx, targets=None):
 

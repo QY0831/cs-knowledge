@@ -1,0 +1,32 @@
+step 0: train loss 4.3103, val loss 4.3100
+step 300: train loss 2.5680, val loss 2.5801
+step 600: train loss 2.4074, val loss 2.4191
+step 900: train loss 2.3473, val loss 2.3525
+step 1200: train loss 2.2866, val loss 2.2919
+step 1500: train loss 2.2411, val loss 2.2664
+step 1800: train loss 2.2217, val loss 2.2529
+step 2100: train loss 2.2042, val loss 2.2349
+step 2400: train loss 2.1881, val loss 2.2041
+step 2700: train loss 2.1600, val loss 2.1982
+step 3000: train loss 2.1554, val loss 2.1864
+step 3300: train loss 2.1374, val loss 2.1875
+step 3600: train loss 2.1210, val loss 2.1797
+step 3900: train loss 2.1277, val loss 2.1625
+step 4200: train loss 2.1195, val loss 2.1474
+step 4500: train loss 2.1045, val loss 2.1528
+step 4800: train loss 2.0919, val loss 2.1461
+
+MARLABUCHA:
+Beaed the man:
+Hanaird the tibrijost:
+Sis that?
+
+Bot danche berk ofe griig.
+
+O dideis: do shat deer hicha mich nelahe fhe oray's thou
+IORIFLIN RGHOLARKE:
+Thors: Henes paidy hemy.
+
+
+DY:
+Wheres.
