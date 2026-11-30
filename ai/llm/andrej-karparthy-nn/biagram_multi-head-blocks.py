@@ -150,7 +150,7 @@ class Block(nn.Module):
         # Pre-norm：LayerNorm 只挂在【分支】上，根不动传送带主路
         # 每个子层一个 LN（两份独立参数，不能共用）
         # LayerNorm 的作用是把每个 token 的表示幅度拉回 1，防止残差累积导致数值过大 ———— 跨特征归一化
-        # BatchNorm 是沿着 batch 维度归一化 ----- 跨特征归一化，适合卷积网络
+        # BatchNorm 是沿着 batch 维度归一化 ---- 跨【样本 B】归一化（保留特征轴），适合卷积网络
         # BatchNorm 问的是「这个特征在整个 batch 里排第几」；
         # LayerNorm 问的是「这个样本内部的各项之间相对关系如何」。
         # 
