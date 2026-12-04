@@ -1,0 +1,64 @@
+# Annotated Transformer —— macOS (Apple Silicon, arm64) 可用的环境
+#
+# 这是官方 requirements.txt 的修正版。原文件在本机装不上，原因见下方逐条说明。
+# 用法:
+#   uv venv --python 3.10 .venv
+#   uv pip install --python .venv/bin/python -r requirements-macos.txt
+#
+# ---------------------------------------------------------------------------
+# 与官方 requirements.txt 的差异（共 5 处）
+# ---------------------------------------------------------------------------
+# 1. 删掉 `--find-links https://download.pytorch.org/whl/torch_stable.html`
+#    → 该 URL 已失效（PyTorch 换了索引结构）
+#
+# 2. torch==1.11.0+cu113  →  torch==1.11.0
+#    → `+cu113` 是 Linux + CUDA 11.3 专用构建，macOS 上不存在这个 wheel
+#    → macOS 得到的是 CPU 版（torch 1.11 还没有 MPS 后端，MPS 是 1.12 才有的）
+#
+# 3. spacy==3.2  →  spacy==3.2.6
+#    → 3.2.0 没有 arm64 wheel，3.2.6 有（同一 minor，API 一致）
+#
+# 4. 新增 numpy<2  【必须，否则必崩】
+#    → pandas 1.3.5 / torch 1.11 都是 numpy 1.x 时代编译的
+#    → 装上 numpy 2.x 会直接报 "_ARRAY_API not found"
+#
+# 5. 新增 ipykernel
+#    → 注册 Jupyter 内核需要它
+# ---------------------------------------------------------------------------
+
+numpy<2
+
+# 核心三件套必须版本互相匹配：
+#   torch 1.11.0  ←→  torchtext 0.12.0  ←→  torchdata 0.3.0
+# 错开任何一个都会在 `import torchtext` 时报
+#   OSError: Could not load libtorchtext.so
+torch==1.11.0
+torchtext==0.12.0
+torchdata==0.3.0
+
+# 【修正 6】必须显式拔高：有依赖把 typing_extensions 拖到 4.5.0，
+# 而新版 IPython 需要 TypeAliasType（>=4.6）。不拔高则 `jupyter kernelspec list` 直接报
+#   ImportError: cannot import name 'TypeAliasType'
+typing_extensions>=4.12
+
+pandas==1.3.5
+spacy==3.2.6
+altair==4.1.0
+GPUtil
+
+# notebook / 工具链
+ipykernel
+jupytext==1.13
+flake8
+black
+wandb
+
+# ---------------------------------------------------------------------------
+# spacy 的德语/英语模型不在 PyPI 上，`python -m spacy download` 在 3.2.6 下会因为
+# 兼容表拉取失败而拼出错误 URL（.../download/-de_core_news_sm/...）。
+# 直接装官方 wheel：
+#   uv pip install --python .venv/bin/python \
+#     https://github.com/explosion/spacy-models/releases/download/de_core_news_sm-3.2.0/de_core_news_sm-3.2.0-py3-none-any.whl \
+#     https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.2.0/en_core_web_sm-3.2.0-py3-none-any.whl
+# 模型 minor 版必须与 spacy minor 版一致 → spacy 3.2.x ↔ 模型 3.2.0
+# ---------------------------------------------------------------------------
